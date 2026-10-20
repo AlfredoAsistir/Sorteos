@@ -1,0 +1,72 @@
+<main class="users-page">
+  <mat-card class="cardWithShadow">
+    <mat-card-content>
+      <h1>Usuarios</h1>
+      <form [formGroup]="searchForm" appFormNavigation (ngSubmit)="searchUsers()" class="search-form">
+        <mat-form-field appearance="outline">
+          <mat-label>Buscar por nombre, usuario o WhatsApp</mat-label>
+          <input matInput formControlName="search" maxlength="150" />
+        </mat-form-field>
+        <button mat-flat-button color="primary" type="submit" [disabled]="loading">
+          <mat-icon>search</mat-icon>Buscar
+        </button>
+      </form>
+
+      <label class="mobile-column-picker" for="users-mobile-column">
+        Mostrar en la tabla
+        <select id="users-mobile-column" [value]="mobileColumn" (change)="changeMobileColumn($event)">
+          <option value="user">Usuario</option>
+          <option value="name">Nombre</option>
+          <option value="whatsApp">WhatsApp</option>
+        </select>
+      </label>
+
+      <div class="table-wrap" #tableScroll>
+        <table>
+          <thead><tr>
+            <th [class.mobile-hidden]="mobileColumn !== 'user'">Usuario</th>
+            <th [class.mobile-hidden]="mobileColumn !== 'name'">Nombre</th>
+            <th [class.mobile-hidden]="mobileColumn !== 'whatsApp'">WhatsApp</th>
+            <th class="column-confirmed">Confirmado</th>
+            <th class="column-action">Acción</th>
+          </tr></thead>
+          <tbody>
+            @for (user of users; track user.id) {
+              <tr>
+                <td [class.mobile-hidden]="mobileColumn !== 'user'">{{ user.user }}</td>
+                <td [class.mobile-hidden]="mobileColumn !== 'name'">{{ user.name }}</td>
+                <td [class.mobile-hidden]="mobileColumn !== 'whatsApp'">{{ user.whatsApp }}</td>
+                <td class="column-confirmed">{{ user.isActive ? 'Sí' : 'No' }}</td>
+                <td class="column-action"><button mat-stroked-button color="primary" type="button" (click)="edit(user)">Editar</button></td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5" class="empty desktop-empty">{{ loading ? 'Cargando...' : 'No se encontraron usuarios.' }}</td>
+                <td colspan="2" class="empty mobile-empty">{{ loading ? 'Cargando...' : 'No se encontraron usuarios.' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="pagination">
+        <label class="page-size">Mostrar
+          <select [value]="pageSize" [disabled]="loading" (change)="changePageSize($event)" aria-label="Usuarios por página">
+            <option [value]="20">20</option>
+            <option [value]="50">50</option>
+            <option [value]="100">100</option>
+          </select>
+          por página
+        </label>
+        <span class="record-range">{{ firstRecord }}–{{ lastRecord }} de {{ totalRecords }} usuarios</span>
+        <nav class="page-navigation" aria-label="Páginas de usuarios">
+          <button mat-icon-button type="button" aria-label="Primera página" [disabled]="loading || page <= 1" (click)="load(1)"><mat-icon>first_page</mat-icon></button>
+          <button mat-icon-button type="button" aria-label="Página anterior" [disabled]="loading || page <= 1" (click)="load(page - 1)"><mat-icon>chevron_left</mat-icon></button>
+          <span>Página {{ totalRecords ? page : 0 }} de {{ totalPages }}</span>
+          <button mat-icon-button type="button" aria-label="Página siguiente" [disabled]="loading || page >= totalPages" (click)="load(page + 1)"><mat-icon>chevron_right</mat-icon></button>
+          <button mat-icon-button type="button" aria-label="Última página" [disabled]="loading || page >= totalPages" (click)="load(totalPages)"><mat-icon>last_page</mat-icon></button>
+        </nav>
+      </div>
+    </mat-card-content>
+  </mat-card>
+</main>

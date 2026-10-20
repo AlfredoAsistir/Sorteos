@@ -8,6 +8,9 @@ namespace eLotto.Core.Repository
 {
     public interface IUserRepository
     {
+        Task<(IReadOnlyList<AdminUserSummary> Data, int TotalRecords)> GetAdminPageAsync(int page, int pageSize, string search);
+        Task<AdminUserSummary> GetAdminUserAsync(int id);
+        Task<AdminUserUpdateResult> UpdateAdminUserAsync(int id, string name, string whatsApp, bool confirm);
         Task<Users> GetByUsernameAsync(string username);
         Task<Users> GetByWhatsAppAsync(string whatsApp);
         Task<Users> GetByWhatsAppLastTenDigitsAsync(string whatsAppLastTenDigits);
@@ -48,6 +51,59 @@ namespace eLotto.Core.Repository
 
         public Task<Users> GetByUsernameAsync(string username) =>
             _context.Users.FirstOrDefaultAsync(user => user.User == username);
+
+        public async Task<(IReadOnlyList<AdminUserSummary> Data, int TotalRecords)> GetAdminPageAsync(
+            int page, int pageSize, string search)
+        {
+            var query = _context.Users.AsNoTracking().AsQueryable();
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                var term = search.Trim();
+                query = query.Where(user => user.Name.Contains(term) ||
+                    user.User.Contains(term) || user.WhatsApp.Contains(term));
+            }
+
+            var total = await query.CountAsync();
+            var data = await query.OrderByDescending(user => user.Id)
+                .Skip((page - 1) * pageSize).Take(pageSize)
+                .Select(user => new AdminUserSummary(user.Id, user.User, user.Name,
+                    user.WhatsApp, user.IsActive))
+                .ToListAsync();
+            return (data, total);
+        }
+
+        public Task<AdminUserSummary> GetAdminUserAsync(int id) =>
+            _context.Users.AsNoTracking().Where(user => user.Id == id)
+                .Select(user => new AdminUserSummary(user.Id, user.User, user.Name,
+                    user.WhatsApp, user.IsActive))
+                .FirstOrDefaultAsync();
+
+        public async Task<AdminUserUpdateResult> UpdateAdminUserAsync(int id, string name, string whatsApp, bool confirm)
+        {
+            var user = await _context.Users.FirstOrDefaultAsync(existing => existing.Id == id);
+            if (user == null) return AdminUserUpdateResult.NotFound;
+            if (await _context.Users.AnyAsync(existing => existing.Id != id && existing.WhatsApp == whatsApp))
+                return AdminUserUpdateResult.DuplicateWhatsApp;
+
+            user.Name = name;
+            user.WhatsApp = whatsApp;
+            if (confirm)
+            {
+                user.IsActive = true;
+                user.ConfirmCode = string.Empty;
+            }
+
+            try
+            {
+                await _context.SaveChangesAsync();
+                return AdminUserUpdateResult.Updated;
+            }
+            catch (DbUpdateException exception) when (exception.InnerException is SqlException sql &&
+                sql.Number is 2601 or 2627 && sql.Message.Contains("UX_Users_WhatsApp", StringComparison.Ordinal))
+            {
+                return AdminUserUpdateResult.DuplicateWhatsApp;
+            }
+        }
 
         public Task<Users> GetByWhatsAppAsync(string whatsApp) =>
             _context.Users.FirstOrDefaultAsync(user => user.WhatsApp == whatsApp);

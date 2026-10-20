@@ -1,4 +1,8 @@
 export const APP_OPERATIONAL_CONFIG = {
+  lottery: {
+    // Mantener igual a TicketRequestLimits.MaximumTickets en el backend.
+    maximumTicketsPerRequest: 5000,
+  },
   administration: {
     defaultDrawTime: '20:00',
     minimumSalesPercentage: 70,

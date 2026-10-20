@@ -10,7 +10,7 @@ public sealed class ConfirmTicketPurchaseDto
     [Required, StringLength(8, MinimumLength = 8)]
     public string FolioCompra { get; set; } = string.Empty;
 
-    [Required, MinLength(1), MaxLength(2000)]
+    [Required, MinLength(1), MaxLength(TicketRequestLimits.MaximumTickets)]
     public List<string> Numeros { get; set; } = [];
 }
 

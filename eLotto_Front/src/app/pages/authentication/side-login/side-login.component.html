@@ -71,7 +71,7 @@
                 }
                 <div class="public-quantity">
                   <app-numeric-input label="¿Cuántos boletos?" [integerDigits]="4" formControlName="cantidad" />
-                  <small>Máximo 2,000</small>
+                  <small>Máximo {{ maximumTicketsPerRequestLabel }}</small>
                 </div>
                 <button class="public-generate-button" mat-flat-button color="primary" type="submit">
                   <mat-icon>casino</mat-icon>Generar mis números
@@ -84,7 +84,7 @@
                 <mat-form-field appearance="outline">
                   <mat-label>Números o rangos</mat-label>
                   <input matInput formControlName="numeros" placeholder="125,185,300-350,400-450" />
-                  <mat-hint>Máximo 2,000 números</mat-hint>
+                  <mat-hint>Máximo {{ maximumTicketsPerRequestLabel }} números</mat-hint>
                 </mat-form-field>
                 <button mat-flat-button color="primary" type="submit"><mat-icon>search</mat-icon>Consultar</button>
               </form>

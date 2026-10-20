@@ -2,11 +2,12 @@ import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnDestroy, OnInit, ViewEncapsulation } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
+import { Router, RouterLink } from '@angular/router';
+import { firstValueFrom, Subscription } from 'rxjs';
 import { MaterialModule } from '../../material.module';
 import { NumericInputComponent } from '../../components/numeric-input/numeric-input.component';
 import { APP_BRANDING } from '../../config/branding.config';
+import { APP_OPERATIONAL_CONFIG } from '../../config/operational.config';
 import { NotificationService } from '../../core/notifications/notification.service';
 import { SessionService } from '../../core/auth/session.service';
 import { CurrentLottery, PreReserveResponse, RandomTicketType, TicketAvailability, TicketPurchaseResponse } from '../../core/user-lottery/user-lottery.models';
@@ -28,14 +29,15 @@ export class StarterComponent implements OnInit, OnDestroy {
   private static readonly CarouselIntervalMs = 10_000;
   private static readonly CarouselReadingExtensionMs = 30_000;
   readonly appName = APP_BRANDING.name;
-  readonly randomForm = this.fb.nonNullable.group({ tipo: this.fb.nonNullable.control<RandomTicketType>('azar'), valor: [''], cantidad: [300, [Validators.required, Validators.min(1), Validators.max(2000)]] });
+  readonly maximumTicketsPerRequest = APP_OPERATIONAL_CONFIG.lottery.maximumTicketsPerRequest;
+  readonly maximumTicketsPerRequestLabel = this.maximumTicketsPerRequest.toLocaleString('en-US');
+  readonly randomForm = this.fb.nonNullable.group({ tipo: this.fb.nonNullable.control<RandomTicketType>('azar'), valor: [''], cantidad: [300, [Validators.required, Validators.min(1), Validators.max(this.maximumTicketsPerRequest)]] });
   readonly manualForm = this.fb.nonNullable.group({ numeros: ['', Validators.required] });
   lottery: CurrentLottery | null = null;
   tickets: TicketAvailability[] = [];
   selectedTab = 0;
   onlyAvailable = false;
   loading = false;
-  hasAvailableScratchcards: boolean | null = null;
   carouselIndex = 0;
   previousCarouselIndex: number | null = null;
   carouselDirection: 'left-to-right' | 'right-to-left' = 'left-to-right';
@@ -52,6 +54,8 @@ export class StarterComponent implements OnInit, OnDestroy {
   private blockedLotteryRefreshInProgress = false;
   private carouselTimerId: number | null = null;
   private carouselTransitionTimerId: number | null = null;
+  private walletBalanceSubscription: Subscription | null = null;
+  private quantityInitializedFromBalance = false;
 
   constructor(
     private readonly fb: FormBuilder,
@@ -60,7 +64,8 @@ export class StarterComponent implements OnInit, OnDestroy {
     private readonly loadingService: LoadingService,
     private readonly session: SessionService,
     private readonly notifications: NotificationService,
-    private readonly changeDetector: ChangeDetectorRef
+    private readonly changeDetector: ChangeDetectorRef,
+    private readonly router: Router
   ) {}
 
   get isUser(): boolean { return this.session.roleName === 'User'; }
@@ -73,6 +78,24 @@ export class StarterComponent implements OnInit, OnDestroy {
   }
   get remainingWalletBalanceFormatted(): string {
     return this.walletService.formatAmount(this.walletService.balance());
+  }
+  get needsBalanceForTicket(): boolean {
+    if (!this.lottery || !this.walletService.walletLoaded()) return false;
+    const ticketPriceCents = Math.round(this.lottery.precioBoleto * 100);
+    return ticketPriceCents > 0 && Math.round(this.walletService.balance() * 100) < ticketPriceCents;
+  }
+  get affordableTicketCount(): number | null {
+    if (!this.lottery || !this.hasRemainingWalletBalance) return null;
+    const balanceCents = Math.round(this.walletService.balance() * 100);
+    const regularPriceCents = Math.round(this.lottery.precioBoleto * 100);
+    if (regularPriceCents <= 0) return null;
+
+    const regularCount = Math.min(999, Math.floor(balanceCents / regularPriceCents));
+    const bulkPriceCents = Math.round(this.lottery.precioPorMil * 100);
+    const bulkCount = bulkPriceCents > 0 && balanceCents >= 1000 * bulkPriceCents
+      ? Math.floor(balanceCents / bulkPriceCents)
+      : 0;
+    return Math.max(regularCount, bulkCount);
   }
   get carouselSlides(): Array<{ url: string; topic: 'rascaditos' | 'referidos' | null }> {
     if (!this.lottery) return [];
@@ -103,18 +126,32 @@ export class StarterComponent implements OnInit, OnDestroy {
   get displayFolio(): string | null { return this.folioCompra ?? this.manualQueryFolio; }
   get countdown(): string { return `${String(Math.floor(this.remainingSeconds / 60)).padStart(2, '0')}:${String(this.remainingSeconds % 60).padStart(2, '0')}`; }
 
-  ngOnInit(): void { if (this.isUser) this.loadCurrent(); }
-  ngOnDestroy(): void { this.stopTimer(); this.stopLotteryStatusTimer(); this.stopCarousel(); this.stopCarouselTransition(); if (this.folioCompra) this.service.release().subscribe({ error: () => undefined }); }
+  ngOnInit(): void {
+    if (!this.isUser) return;
+    this.walletBalanceSubscription = this.walletService.balanceRefreshed$.subscribe(() => this.initializeTicketQuantityFromBalance());
+    void this.loadCurrent();
+  }
+  ngOnDestroy(): void { this.walletBalanceSubscription?.unsubscribe(); this.stopTimer(); this.stopLotteryStatusTimer(); this.stopCarousel(); this.stopCarouselTransition(); if (this.folioCompra) this.service.release().subscribe({ error: () => undefined }); }
 
   async loadCurrent(): Promise<void> {
     this.loading = true;
     try {
       this.lottery = await firstValueFrom(this.service.getCurrent());
+      this.initializeTicketQuantityFromBalance();
       this.startLotteryStatusTimer();
       this.startCarousel();
     }
     catch (error) {  }
     finally { this.loading = false; this.changeDetector.detectChanges(); }
+  }
+
+  private initializeTicketQuantityFromBalance(): void {
+    const quantity = this.affordableTicketCount;
+    const control = this.randomForm.controls.cantidad;
+    if (quantity === null || this.quantityInitializedFromBalance || control.dirty || !this.lottery?.ventaDisponible || this.soldOut) return;
+    control.setValue(Math.min(quantity, this.maximumTicketsPerRequest));
+    if (quantity > 0) this.quantityInitializedFromBalance = true;
+    this.changeDetector.detectChanges();
   }
 
   previousImage(): void {
@@ -139,10 +176,11 @@ export class StarterComponent implements OnInit, OnDestroy {
     this.selectedTab = 0;
     this.changeDetector.detectChanges();
     window.setTimeout(() => {
-      const generateButton = document.getElementById('generate-numbers-button');
-      if (!generateButton) return;
+      const targetId = this.needsBalanceForTicket ? 'add-balance-prompt' : 'generate-numbers-button';
+      const target = document.getElementById(targetId);
+      if (!target) return;
 
-      generateButton.scrollIntoView({
+      target.scrollIntoView({
         behavior: 'smooth',
         block: 'center',
         inline: 'nearest'
@@ -150,13 +188,35 @@ export class StarterComponent implements OnInit, OnDestroy {
     }, 0);
   }
 
+  private async offerDepositIfNeeded(): Promise<boolean> {
+    if (!this.walletService.walletLoaded()) {
+      try {
+        await firstValueFrom(this.walletService.getWallet());
+      } catch {
+        this.notifications.show('Saldo no disponible', 'No fue posible consultar tu saldo. Inténtalo de nuevo.', 'warning');
+        return true;
+      }
+    }
+    if (!this.needsBalanceForTicket) return false;
+
+    const addBalance = await this.notifications.confirm(
+      'Saldo insuficiente',
+      'Tu saldo no alcanza para comprar un boleto. Agrega saldo para continuar.',
+      'Agregar saldo',
+      'Cerrar'
+    );
+    if (addBalance) await this.router.navigate(['/starter/wallet']);
+    return true;
+  }
+
   async generateRandom(): Promise<void> {
     if (!this.ensureSalesOpen()) return;
+    if (await this.offerDepositIfNeeded()) return;
     if (this.randomForm.controls.cantidad.hasError('max')) {
       this.randomForm.markAllAsTouched();
       this.notifications.show(
         'Límite de boletos',
-        'Puedes generar un máximo de 2,000 boletos por operación.',
+        `Puedes generar un máximo de ${this.maximumTicketsPerRequestLabel} boletos por operación.`,
         'warning'
       );
       return;
@@ -193,6 +253,7 @@ export class StarterComponent implements OnInit, OnDestroy {
 
   async queryManual(): Promise<void> {
     if (!this.ensureSalesOpen()) return;
+    if (await this.offerDepositIfNeeded()) return;
     if (this.manualForm.invalid) { this.manualForm.markAllAsTouched(); return; }
     const startedAt = performance.now();
     this.prepareForTicketRequest();
@@ -334,18 +395,7 @@ export class StarterComponent implements OnInit, OnDestroy {
     }
   }
 
-  updateScratchcardPool(prizeAwarded: number): void {
-    if (!this.lottery || prizeAwarded <= 0) return;
-    this.lottery.bolsaRascaditosDisponible = Math.max(
-      0,
-      this.lottery.bolsaRascaditosDisponible - prizeAwarded
-    );
-    this.changeDetector.detectChanges();
-  }
-  updateScratchcardAvailability(hasAvailableScratchcards: boolean): void {
-    this.hasAvailableScratchcards = hasAvailableScratchcards;
-    this.changeDetector.detectChanges();
-  }  private updateSalesProgress(purchasedTickets: number): void {
+  private updateSalesProgress(purchasedTickets: number): void {
     if (!this.lottery || purchasedTickets <= 0) return;
     this.lottery.boletosVendidos = Math.min(
       this.lottery.cantidadBoletos,
@@ -468,7 +518,6 @@ export class StarterComponent implements OnInit, OnDestroy {
       if (!changed) return;
 
       this.lottery = refreshed;
-      this.hasAvailableScratchcards = null;
       this.startLotteryStatusTimer();
       this.startCarousel();
       this.changeDetector.detectChanges();

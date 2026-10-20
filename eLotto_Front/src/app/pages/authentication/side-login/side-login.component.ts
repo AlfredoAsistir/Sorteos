@@ -11,6 +11,7 @@ import { LotteryDateStripComponent } from '../../../components/lottery-date-stri
 import { NumericInputComponent } from '../../../components/numeric-input/numeric-input.component';
 import { SorteoStatusComponent } from '../../../components/sorteo-status/sorteo-status.component';
 import { APP_BRANDING } from '../../../config/branding.config';
+import { APP_OPERATIONAL_CONFIG } from '../../../config/operational.config';
 import { LoginRequest, LoginResponse } from '../../../core/auth/auth.models';
 import { NotificationService } from '../../../core/notifications/notification.service';
 import { AppInstallationService } from '../../../core/pwa/app-installation.service';
@@ -43,6 +44,8 @@ import { isInstalledMobileApp } from './installed-mobile-app';
 })
 export class AppSideLoginComponent implements OnInit, OnDestroy {
   readonly appName = APP_BRANDING.name;
+  readonly maximumTicketsPerRequest = APP_OPERATIONAL_CONFIG.lottery.maximumTicketsPerRequest;
+  readonly maximumTicketsPerRequestLabel = this.maximumTicketsPerRequest.toLocaleString('en-US');
   @ViewChild('loginUser') private loginUser?: ElementRef<HTMLInputElement>;
   @ViewChild('loginPassword') private loginPassword?: ElementRef<HTMLInputElement>;
 
@@ -66,7 +69,7 @@ export class AppSideLoginComponent implements OnInit, OnDestroy {
   readonly lotteryRandomForm = new FormGroup({
     tipo: new FormControl<RandomTicketType>('azar', { nonNullable: true }),
     valor: new FormControl('', { nonNullable: true }),
-    cantidad: new FormControl(300, { nonNullable: true, validators: [Validators.required, Validators.min(1), Validators.max(2000)] }),
+    cantidad: new FormControl(300, { nonNullable: true, validators: [Validators.required, Validators.min(1), Validators.max(this.maximumTicketsPerRequest)] }),
   });
 
   readonly lotteryManualForm = new FormGroup({

@@ -1,9 +1,136 @@
-import { ChangeDetectorRef } from '@angular/core';
+import { ChangeDetectorRef, signal } from '@angular/core';
 import { fakeAsync, tick } from '@angular/core/testing';
 import { FormBuilder } from '@angular/forms';
+import { of, Subject } from 'rxjs';
 import { StarterComponent } from './starter.component';
 
 describe('StarterComponent', () => {
+  it('ofrece agregar saldo al generar o consultar si no alcanza para un boleto', async () => {
+    const service = jasmine.createSpyObj('UserLotteryService', ['preReserveRandom', 'queryManual']);
+    const notifications = jasmine.createSpyObj('NotificationService', ['show', 'confirm']);
+    const router = jasmine.createSpyObj('Router', ['navigate']);
+    const component = new StarterComponent(
+      new FormBuilder(),
+      service,
+      { balance: signal(0.29), walletLoaded: signal(true) } as never,
+      jasmine.createSpyObj('LoadingService', ['show', 'hide']),
+      { roleName: 'User' } as never,
+      notifications,
+      jasmine.createSpyObj<ChangeDetectorRef>('ChangeDetectorRef', ['detectChanges']),
+      router
+    );
+    component.lottery = { ventaDisponible: true, precioBoleto: 0.30 } as never;
+
+    notifications.confirm.and.resolveTo(false);
+    await component.generateRandom();
+    expect(notifications.confirm).toHaveBeenCalledOnceWith(
+      'Saldo insuficiente',
+      'Tu saldo no alcanza para comprar un boleto. Agrega saldo para continuar.',
+      'Agregar saldo',
+      'Cerrar'
+    );
+    expect(router.navigate).not.toHaveBeenCalled();
+    expect(service.preReserveRandom).not.toHaveBeenCalled();
+
+    notifications.confirm.and.resolveTo(true);
+    router.navigate.and.resolveTo(true);
+    await component.queryManual();
+    expect(router.navigate).toHaveBeenCalledOnceWith(['/starter/wallet']);
+    expect(service.queryManual).not.toHaveBeenCalled();
+  });
+
+  it('invita a agregar saldo cuando falta para un boleto, incluso con saldo positivo', () => {
+    const balance = signal(0);
+    const walletLoaded = signal(true);
+    const component = new StarterComponent(
+      new FormBuilder(),
+      jasmine.createSpyObj('UserLotteryService', ['getCurrent']),
+      { balance, walletLoaded } as never,
+      jasmine.createSpyObj('LoadingService', ['show', 'hide']),
+      { roleName: 'User' } as never,
+      jasmine.createSpyObj('NotificationService', ['show']),
+      jasmine.createSpyObj<ChangeDetectorRef>('ChangeDetectorRef', ['detectChanges']),
+      jasmine.createSpyObj('Router', ['navigate'])
+    );
+    component.lottery = { precioBoleto: 0.30 } as never;
+
+    expect(component.needsBalanceForTicket).toBeTrue();
+    balance.set(0.29);
+    expect(component.needsBalanceForTicket).toBeTrue();
+    balance.set(0.30);
+    expect(component.needsBalanceForTicket).toBeFalse();
+  });
+
+  it('muestra los boletos que alcanza el saldo y limita a 5,000 la cantidad inicial', async () => {
+    const service = jasmine.createSpyObj('UserLotteryService', ['getCurrent']);
+    service.getCurrent.and.returnValue(of({
+      ventaDisponible: true,
+      cantidadBoletos: 10_000,
+      boletosVendidos: 0,
+      segundosParaInicio: 3600,
+      segundosParaCierreVentas: 1800,
+      precioBoleto: 0.30,
+      precioPorMil: 0.25,
+    }));
+    const wallet = {
+      balance: signal(1550),
+      walletLoaded: signal(true),
+      balanceRefreshed$: new Subject<void>(),
+      formatAmount: (amount: number) => `$${amount.toFixed(2)}`,
+    };
+    const component = new StarterComponent(
+      new FormBuilder(), service, wallet as never,
+      jasmine.createSpyObj('LoadingService', ['show', 'hide']),
+      { roleName: 'User' } as never,
+      jasmine.createSpyObj('NotificationService', ['show']),
+      jasmine.createSpyObj<ChangeDetectorRef>('ChangeDetectorRef', ['detectChanges']),
+      jasmine.createSpyObj('Router', ['navigate'])
+    );
+
+    component.ngOnInit();
+    await Promise.resolve();
+
+    expect(component.affordableTicketCount).toBe(6200);
+    expect(component.randomForm.controls.cantidad.value).toBe(5000);
+    component.ngOnDestroy();
+  });
+
+  it('trunca los centavos al recibir el saldo después del sorteo', async () => {
+    const service = jasmine.createSpyObj('UserLotteryService', ['getCurrent']);
+    service.getCurrent.and.returnValue(of({
+      ventaDisponible: true,
+      cantidadBoletos: 10_000,
+      boletosVendidos: 0,
+      segundosParaInicio: 3600,
+      segundosParaCierreVentas: 1800,
+      precioBoleto: 0.30,
+      precioPorMil: 0.25,
+    }));
+    const wallet = {
+      balance: signal(0),
+      walletLoaded: signal(false),
+      balanceRefreshed$: new Subject<void>(),
+    };
+    const component = new StarterComponent(
+      new FormBuilder(), service, wallet as never,
+      jasmine.createSpyObj('LoadingService', ['show', 'hide']),
+      { roleName: 'User' } as never,
+      jasmine.createSpyObj('NotificationService', ['show']),
+      jasmine.createSpyObj<ChangeDetectorRef>('ChangeDetectorRef', ['detectChanges']),
+      jasmine.createSpyObj('Router', ['navigate'])
+    );
+
+    component.ngOnInit();
+    await Promise.resolve();
+    wallet.balance.set(10.39);
+    wallet.walletLoaded.set(true);
+    wallet.balanceRefreshed$.next();
+
+    expect(component.affordableTicketCount).toBe(34);
+    expect(component.randomForm.controls.cantidad.value).toBe(34);
+    component.ngOnDestroy();
+  });
+
   it('impide generar, consultar y comprar boletos aunque la venta siga marcada como disponible', async () => {
     const service = jasmine.createSpyObj('UserLotteryService', ['preReserveRandom', 'queryManual', 'purchase']);
     const notifications = jasmine.createSpyObj('NotificationService', ['show']);
@@ -14,7 +141,8 @@ describe('StarterComponent', () => {
       jasmine.createSpyObj('LoadingService', ['show', 'hide']),
       { roleName: 'User' } as never,
       notifications,
-      jasmine.createSpyObj<ChangeDetectorRef>('ChangeDetectorRef', ['detectChanges'])
+      jasmine.createSpyObj<ChangeDetectorRef>('ChangeDetectorRef', ['detectChanges']),
+      jasmine.createSpyObj('Router', ['navigate'])
     );
     component.lottery = {
       ventaDisponible: true,
@@ -47,7 +175,8 @@ describe('StarterComponent', () => {
       jasmine.createSpyObj('LoadingService', ['show', 'hide']),
       { roleName: 'User' } as never,
       jasmine.createSpyObj('NotificationService', ['show']),
-      jasmine.createSpyObj<ChangeDetectorRef>('ChangeDetectorRef', ['detectChanges'])
+      jasmine.createSpyObj<ChangeDetectorRef>('ChangeDetectorRef', ['detectChanges']),
+      jasmine.createSpyObj('Router', ['navigate'])
     );
     component.lottery = {
       imagen1: '/primera.webp',
@@ -79,7 +208,8 @@ describe('StarterComponent', () => {
       jasmine.createSpyObj('LoadingService', ['show', 'hide']),
       { roleName: 'User' } as never,
       jasmine.createSpyObj('NotificationService', ['show']),
-      jasmine.createSpyObj<ChangeDetectorRef>('ChangeDetectorRef', ['detectChanges'])
+      jasmine.createSpyObj<ChangeDetectorRef>('ChangeDetectorRef', ['detectChanges']),
+      jasmine.createSpyObj('Router', ['navigate'])
     );
     component.lottery = {
       imagen1: '/primera.webp',
@@ -108,7 +238,8 @@ describe('StarterComponent', () => {
       jasmine.createSpyObj('LoadingService', ['show', 'hide']),
       { roleName: 'User' } as never,
       jasmine.createSpyObj('NotificationService', ['show']),
-      jasmine.createSpyObj<ChangeDetectorRef>('ChangeDetectorRef', ['detectChanges'])
+      jasmine.createSpyObj<ChangeDetectorRef>('ChangeDetectorRef', ['detectChanges']),
+      jasmine.createSpyObj('Router', ['navigate'])
     );
 
     component.lottery = {
@@ -136,27 +267,30 @@ describe('StarterComponent', () => {
     });
   });
 
-  it('notifica el límite de 2,000 boletos en Probar suerte', async () => {
+  it('notifica el límite de 5,000 boletos en Probar suerte', async () => {
     const service = jasmine.createSpyObj('UserLotteryService', ['preReserveRandom']);
     const notifications = jasmine.createSpyObj('NotificationService', ['show']);
     const component = new StarterComponent(
       new FormBuilder(),
       service,
-      jasmine.createSpyObj('WalletService', ['getWallet']),
+      { balance: signal(1000), walletLoaded: signal(true) } as never,
       jasmine.createSpyObj('LoadingService', ['show', 'hide']),
       { roleName: 'User' } as never,
       notifications,
-      jasmine.createSpyObj<ChangeDetectorRef>('ChangeDetectorRef', ['detectChanges'])
+      jasmine.createSpyObj<ChangeDetectorRef>('ChangeDetectorRef', ['detectChanges']),
+      jasmine.createSpyObj('Router', ['navigate'])
     );
 
-    component.lottery = { ventaDisponible: true } as never;
-    component.randomForm.controls.cantidad.setValue(2001);
+    component.lottery = { ventaDisponible: true, precioBoleto: 0.30 } as never;
+    component.randomForm.controls.cantidad.setValue(5000);
+    expect(component.randomForm.valid).toBeTrue();
+    component.randomForm.controls.cantidad.setValue(5001);
 
     await component.generateRandom();
 
     expect(notifications.show).toHaveBeenCalledOnceWith(
       'Límite de boletos',
-      'Puedes generar un máximo de 2,000 boletos por operación.',
+      'Puedes generar un máximo de 5,000 boletos por operación.',
       'warning'
     );
     expect(service.preReserveRandom).not.toHaveBeenCalled();

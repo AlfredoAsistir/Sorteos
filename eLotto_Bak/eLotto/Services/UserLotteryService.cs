@@ -185,7 +185,8 @@ public sealed class UserLotteryService : IUserLotteryService
         var sorteo = await RequireSalesOpenAsync(cancellationToken);
         var width = sorteo.CantidadBoletos.ToString().Length;
         var numbers = request.Numeros.Select(x => Normalize(x, width)).Distinct().ToArray();
-        if (numbers.Length is 0 or > 2000) throw new InvalidOperationException("Selecciona entre 1 y 2000 boletos.");
+        if (numbers.Length is 0 or > TicketRequestLimits.MaximumTickets)
+            throw new InvalidOperationException($"Selecciona entre 1 y {TicketRequestLimits.MaximumTickets} boletos.");
         var folio = request.FolioCompra.Trim().ToUpperInvariant();
         const string allowedFolioCharacters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
         if (folio.Length != 8 || folio.Any(character => !allowedFolioCharacters.Contains(character)))
@@ -217,8 +218,8 @@ public sealed class UserLotteryService : IUserLotteryService
             .Select(number => Normalize(number, width))
             .Distinct(StringComparer.Ordinal)
             .ToArray();
-        if (numbers.Length is 0 or > 2000)
-            throw new InvalidOperationException("Selecciona entre 1 y 2000 boletos.");
+        if (numbers.Length is 0 or > TicketRequestLimits.MaximumTickets)
+            throw new InvalidOperationException($"Selecciona entre 1 y {TicketRequestLimits.MaximumTickets} boletos.");
 
         var folio = request.FolioCompra.Trim().ToUpperInvariant();
         const string allowedFolioCharacters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -310,11 +311,13 @@ public sealed class UserLotteryService : IUserLotteryService
             else if (limits.Length == 2)
             {
                 if (!int.TryParse(limits[0], out var start) || !int.TryParse(limits[1], out var end) || start >= end) throw new InvalidOperationException($"El rango {part} es incorrecto; el inicio debe ser menor al final.");
-                if (values.Count + (long)end - start + 1 > 2000) throw new InvalidOperationException("No puedes consultar más de 2000 números en total.");
+                if (values.Count + (long)end - start + 1 > TicketRequestLimits.MaximumTickets)
+                    throw new InvalidOperationException($"No puedes consultar más de {TicketRequestLimits.MaximumTickets} números en total.");
                 for (long number = start; number <= end; number++) values.Add(number.ToString().PadLeft(width, '0'));
             }
             else throw new InvalidOperationException("Formato inválido. Ejemplo: 125,185,300-350,400-450.");
-            if (values.Count > 2000) throw new InvalidOperationException("No puedes consultar más de 2000 números en total.");
+            if (values.Count > TicketRequestLimits.MaximumTickets)
+                throw new InvalidOperationException($"No puedes consultar más de {TicketRequestLimits.MaximumTickets} números en total.");
         }
         return values.OrderBy(x => int.Parse(x)).ToArray();
     }

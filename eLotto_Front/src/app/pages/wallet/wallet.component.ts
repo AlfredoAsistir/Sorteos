@@ -72,6 +72,7 @@ export class WalletComponent implements OnInit, AfterViewInit, OnDestroy {
   transactions: WalletTransaction[] = [];
   processing = false;
   depositCompleted = false;
+  readonly oxxoEnabled = true;
   selectedPaymentMethod: DepositPaymentMethod = 'bank_transfer';
   cardReady = false;
   paymentEntryMode: 'unknown' | 'saved' | 'new' = 'unknown';
@@ -125,10 +126,12 @@ export class WalletComponent implements OnInit, AfterViewInit, OnDestroy {
     return 'Tarjeta';
   }
   selectPaymentMethod(method: DepositPaymentMethod): void {
+    if (method === 'oxxo' && !this.oxxoEnabled) return;
     if (!this.processing && !this.cardReady && !this.depositCompleted && !this.depositBlocked) this.selectedPaymentMethod = method;
   }
 
   async deposit(): Promise<void> {
+    if (this.selectedPaymentMethod === 'oxxo' && !this.oxxoEnabled) return;
     if (this.depositBlocked || this.currentSorteoId === null) {
       const message = this.depositBlockedMessage ||
         'No puedes agregar saldo porque actualmente no hay un sorteo disponible.';

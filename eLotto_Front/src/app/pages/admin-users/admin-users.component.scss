@@ -1,0 +1,35 @@
+.users-page { max-width: 1100px; margin: 0 auto; padding: 16px; }
+h1, h2 { margin-top: 0; }
+.users-page h1 { margin-bottom: 18px; }
+.search-form { display: flex; align-items: start; gap: 12px; }
+.search-form mat-form-field { flex: 1; min-width: 0; }
+.search-form button { flex: 0 0 150px; height: var(--mat-form-field-container-height, 37px); }
+.mobile-column-picker, .mobile-empty { display: none; }
+.table-wrap { position: relative; isolation: isolate; max-height: min(60vh, 560px); overflow: auto; overscroll-behavior: contain; }
+table { width: 100%; min-width: 650px; border-collapse: separate; border-spacing: 0; }
+th, td { padding: 12px; text-align: left; border-bottom: 1px solid rgba(127,127,127,.22); }
+thead { position: sticky; top: 0; z-index: 10; background: var(--mat-sys-surface, #fff); }
+th { background: var(--mat-sys-surface, #fff); }
+.empty { text-align: center; padding: 28px; }
+.pagination { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+.page-size, .page-navigation { display: flex; align-items: center; gap: 8px; }
+.page-size select { color: inherit; background: var(--mat-sys-surface, #fff); border: 1px solid var(--mat-sys-outline, #ccc); border-radius: 6px; padding: 7px 9px; }
+.page-navigation { margin-left: auto; }
+.record-range { white-space: nowrap; }
+@media (max-width: 599px) {
+  .users-page { max-width: none; margin-inline: -16px; padding: 0; }
+  .users-page mat-card-content { padding: 16px 12px; }
+  .search-form { flex-direction: column; }
+  .search-form mat-form-field, .search-form button { flex: none; width: 100%; }
+  .mobile-column-picker { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 2px 0 14px; }
+  .mobile-column-picker select { min-width: 130px; color: inherit; background: var(--mat-sys-surface, #fff); border: 1px solid var(--mat-sys-outline, #ccc); border-radius: 6px; padding: 8px; }
+  table { min-width: 0; table-layout: fixed; }
+  th, td { padding: 10px 6px; overflow-wrap: anywhere; }
+  .mobile-hidden, .column-confirmed, .desktop-empty { display: none; }
+  .mobile-empty { display: table-cell; }
+  .column-action { width: 82px; text-align: right; }
+  .column-action button { min-width: 0; padding-inline: 8px; }
+  .pagination { justify-content: center; }
+  .page-navigation { width: 100%; justify-content: center; margin-left: 0; gap: 2px; }
+  .page-navigation button { width: 36px; height: 36px; }
+}

@@ -14,6 +14,12 @@ export const navItems: NavItem[] = [
     roles: ['Admin'],
   },
   {
+    displayName: 'Usuarios',
+    iconName: 'users',
+    route: '/starter/usuarios',
+    roles: ['Admin'],
+  },
+  {
     displayName: 'Programa de referidos',
     iconName: 'users',
     route: '/starter/programa-referidos',

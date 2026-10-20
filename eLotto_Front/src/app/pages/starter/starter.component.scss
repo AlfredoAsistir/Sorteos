@@ -106,26 +106,6 @@
 .carousel-sales-status span { display: flex; flex-direction: column; line-height: 1.15; }
 .carousel-sales-status strong { font-size: .95rem; }
 .carousel-sales-status small { margin-top: 2px; color: rgba(255, 255, 255, .84); font-size: .72rem; }
-.carousel-scratchcard-pool {
-  position: absolute;
-  z-index: 5;
-  bottom: 18px;
-  left: 18px;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 10px 14px;
-  border: 1px solid rgba(255, 255, 255, .5);
-  border-radius: 14px;
-  background: rgba(91, 33, 182, .9);
-  color: #fff;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, .3);
-  backdrop-filter: blur(8px);
-}
-
-.carousel-scratchcard-pool span { display: flex; flex-direction: column; line-height: 1.15; }
-.carousel-scratchcard-pool strong { font-size: 1rem; font-variant-numeric: tabular-nums; }
-.carousel-scratchcard-pool small { margin-top: 2px; color: rgba(255, 255, 255, .84); font-size: .72rem; }
 .carousel-ticket-cta {
   position: absolute;
   z-index: 5;
@@ -187,13 +167,6 @@
   }
 
   .carousel-sales-status small { display: none; }
-  .carousel-scratchcard-pool {
-    bottom: 12px;
-    left: 12px;
-    padding: 8px 11px;
-  }
-
-  .carousel-scratchcard-pool small { display: none; }
   .carousel-ticket-cta {
     top: 12px;
     right: 12px;
@@ -208,17 +181,15 @@
 .carousel-info-strip {
   display: grid;
   width: 100%;
-  grid-template-columns: minmax(0, 35fr) minmax(0, 35fr) minmax(0, 30fr);
+  grid-template-columns: minmax(0, 24fr) repeat(2, minmax(0, 38fr));
   gap: 8px;
   box-sizing: border-box;
 }
 
-.carousel-info-strip--without-pool { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.carousel-info-strip.carousel-info-strip--sold-out { grid-template-columns: minmax(0, 1fr); }
+.carousel-info-strip.carousel-info-strip--sold-out { grid-template-columns: minmax(0, 24fr) minmax(0, 76fr); }
 
 .carousel-info-strip > .carousel-ticket-cta,
-.carousel-info-strip > .carousel-sales-status,
-.carousel-info-strip > .carousel-scratchcard-pool {
+.carousel-info-strip > .carousel-sales-status {
   position: static;
   width: 100%;
   min-width: 0;
@@ -233,17 +204,65 @@
 
 .carousel-info-strip .carousel-ticket-cta > mat-icon:last-child { margin-left: auto; }
 
+.carousel-info-strip .carousel-referral-cta {
+  border-color: rgba(216, 180, 254, .75);
+  background: rgba(91, 33, 182, .92);
+  color: #fff;
+  text-decoration: none;
+  transition: transform .2s ease;
+}
+.carousel-info-strip .carousel-referral-cta:hover,
+.carousel-info-strip .carousel-referral-cta:focus-visible {
+  background: rgba(91, 33, 182, .92);
+  color: #fff;
+}
+.carousel-info-strip .carousel-referral-cta > mat-icon {
+  flex: 0 0 auto;
+  color: #fff;
+}
+.carousel-info-strip .carousel-referral-cta strong {
+  color: #fff;
+  font-size: .83rem;
+}
+
 .carousel-info-strip > .carousel-ticket-cta span,
-.carousel-info-strip > .carousel-sales-status span,
-.carousel-info-strip > .carousel-scratchcard-pool span {
+.carousel-info-strip > .carousel-sales-status span {
   min-width: 0;
   flex: 1;
   align-items: center;
   text-align: center;
 }
 
-.carousel-info-strip .carousel-scratchcard-pool small { line-height: 1.2; }
 .carousel-info-strip .carousel-sales-status small { line-height: 1.2; }
+
+.selection-heading--centered h3 { margin-bottom: 4px; }
+.selection-heading--centered p { margin: 0; }
+.selection-heading--centered .balance-ticket-hint {
+  margin-top: 4px;
+  padding: 5px 10px;
+  border: 1px solid rgba(245, 158, 11, .8);
+  border-radius: 10px;
+  background: rgba(245, 158, 11, .16);
+  font-size: .9rem;
+  line-height: 1.3;
+  opacity: 1;
+}
+
+.balance-deposit-prompt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-top: 6px;
+  padding: 7px 10px;
+  border: 1px solid rgba(245, 158, 11, .8);
+  border-radius: 10px;
+  background: rgba(245, 158, 11, .16);
+  font-size: .88rem;
+  line-height: 1.3;
+}
+.balance-deposit-prompt a { flex: 0 0 auto; text-decoration: none; }
 
 @media(max-width:560px) {
   .selection-card .mat-mdc-tab-header-pagination { display: none; }
@@ -263,17 +282,16 @@
 }
 @media(max-width:560px) {
   .carousel-info-strip {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 24fr) repeat(2, minmax(0, 38fr));
     gap: 4px;
   }
 
-  .carousel-info-strip:not(.carousel-info-strip--without-pool) > .carousel-ticket-cta {
-    grid-column: 1 / -1;
+  .carousel-info-strip.carousel-info-strip--sold-out {
+    grid-template-columns: minmax(0, 30fr) minmax(0, 70fr);
   }
 
   .carousel-info-strip > .carousel-ticket-cta,
-  .carousel-info-strip > .carousel-sales-status,
-  .carousel-info-strip > .carousel-scratchcard-pool {
+  .carousel-info-strip > .carousel-sales-status {
     min-height: 64px;
     gap: 5px;
     padding: 6px;
@@ -288,18 +306,26 @@
     white-space: nowrap;
   }
 
+  .carousel-info-strip .carousel-referral-cta strong {
+    overflow: visible;
+    font-size: .66rem;
+    text-overflow: clip;
+    white-space: normal;
+  }
+
+  .carousel-info-strip .carousel-referral-cta small {
+    overflow: visible;
+    font-size: .6rem;
+    text-overflow: clip;
+    white-space: normal;
+  }
+
   .carousel-info-strip small {
     display: block;
     overflow: hidden;
     font-size: .66rem;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  .carousel-info-strip .carousel-scratchcard-pool small {
-    overflow: visible;
-    font-size: .6rem;
-    text-overflow: clip;
   }
 
   .carousel-info-strip .carousel-sales-status small {

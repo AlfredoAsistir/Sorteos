@@ -2,6 +2,12 @@ using System.ComponentModel.DataAnnotations;
 
 namespace eLotto.Models;
 
+public static class TicketRequestLimits
+{
+    // Mantener igual a APP_OPERATIONAL_CONFIG.lottery.maximumTicketsPerRequest en el frontend.
+    public const int MaximumTickets = 5000;
+}
+
 public sealed record CurrentLotteryDto(
     int Id,
     string Nombre,
@@ -33,18 +39,18 @@ public sealed record ManualTicketQueryResponseDto(string FolioCompra, IReadOnlyL
 
 public sealed class ManualTicketQueryDto
 {
-    [Required, MaxLength(20000)] public string Numeros { get; set; } = string.Empty;
+    [Required, MaxLength(TicketRequestLimits.MaximumTickets * 11)] public string Numeros { get; set; } = string.Empty;
 }
 
 public sealed class ManualPreReserveDto
 {
     [Required, StringLength(8, MinimumLength = 8)] public string FolioCompra { get; set; } = string.Empty;
-    [Required, MinLength(1), MaxLength(2000)] public List<string> Numeros { get; set; } = [];
+    [Required, MinLength(1), MaxLength(TicketRequestLimits.MaximumTickets)] public List<string> Numeros { get; set; } = [];
 }
 
 public sealed class RandomPreReserveDto
 {
-    [Range(1, 2000)] public int Cantidad { get; set; }
+    [Range(1, TicketRequestLimits.MaximumTickets)] public int Cantidad { get; set; }
     [Required] public string Tipo { get; set; } = "azar";
     [MaxLength(10)] public string Valor { get; set; }
 }

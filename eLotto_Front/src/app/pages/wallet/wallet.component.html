@@ -60,13 +60,15 @@
               <span><strong>Transferencia SPEI</strong><small>Recibe una CLABE e instrucciones</small></span>
               <span class="payment-option__fee">0 comisión</span>
             </button>
-            <button type="button" class="payment-option" [class.selected]="selectedPaymentMethod === 'oxxo'"
-              [disabled]="processing || cardReady || depositCompleted || depositBlocked" [attr.aria-pressed]="selectedPaymentMethod === 'oxxo'"
-              (click)="selectPaymentMethod('oxxo')">
-              <i-tabler name="building-store" class="icon-24"></i-tabler>
-              <span><strong>OXXO</strong><small>Genera un vale para pagar en efectivo</small></span>
-              <span class="payment-option__fee payment-option__fee--oxxo">Comisión OXXO</span>
-            </button>
+            @if (oxxoEnabled) {
+              <button type="button" class="payment-option" [class.selected]="selectedPaymentMethod === 'oxxo'"
+                [disabled]="processing || cardReady || depositCompleted || depositBlocked" [attr.aria-pressed]="selectedPaymentMethod === 'oxxo'"
+                (click)="selectPaymentMethod('oxxo')">
+                <i-tabler name="building-store" class="icon-24"></i-tabler>
+                <span><strong>OXXO</strong><small>Genera un vale para pagar en efectivo</small></span>
+                <span class="payment-option__fee payment-option__fee--oxxo">Comisión OXXO</span>
+              </button>
+            }
             <button type="button" class="payment-option" [class.selected]="selectedPaymentMethod === 'card'"
               [disabled]="processing || cardReady || depositCompleted || depositBlocked" [attr.aria-pressed]="selectedPaymentMethod === 'card'"
               (click)="selectPaymentMethod('card')">

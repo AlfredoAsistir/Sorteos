@@ -67,6 +67,13 @@ export const PagesRoutes: Routes = [
     data: { title: 'Sorteos' },
   },
   {
+    path: 'usuarios',
+    canActivate: [adminGuard],
+    loadComponent: () =>
+      import('./admin-users/admin-users.component').then((m) => m.AdminUsersComponent),
+    data: { title: 'Usuarios' },
+  },
+  {
     path: 'entrega-premio',
     canActivate: [adminGuard],
     loadComponent: () =>
