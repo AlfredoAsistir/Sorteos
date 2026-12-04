@@ -1,4 +1,6 @@
 using eLotto.Core.Repository;
+using eLotto.Core.Services;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -55,6 +57,24 @@ public sealed class AdminUsersController : ControllerBase
             _ => NoContent()
         };
     }
+
+    [HttpPost("{id:int}/wallet-gifts")]
+    public async Task<IActionResult> AssignGift(int id, [FromBody] AssignWalletGiftRequest request,
+        [FromServices] IWalletGiftService service, CancellationToken cancellationToken)
+    {
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var adminId) || adminId <= 0)
+            return Unauthorized();
+        try
+        {
+            return Ok(await service.AssignAsync(id, adminId, request.Amount, request.Reason,
+                request.RequestId, cancellationToken));
+        }
+        catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
+        catch (KeyNotFoundException) { return NotFound(); }
+        catch (UnauthorizedAccessException) { return Unauthorized(); }
+        catch (InvalidOperationException ex) { return Conflict(new { message = ex.Message }); }
+    }
 }
 
 public sealed record UpdateAdminUserRequest(string Name, string WhatsApp, bool Confirm);
+public sealed record AssignWalletGiftRequest(decimal Amount, string Reason, Guid RequestId);

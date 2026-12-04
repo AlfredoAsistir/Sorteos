@@ -30,6 +30,9 @@ QuestPDF.Settings.License = LicenseType.Community;
 
 var tests = new (string Name, Func<Task> Run)[]
 {
+    ("Saldo de regalo valida importe, motivo y administrador autenticado", WalletGiftTests.ValidateAsync),
+    ("Saldo de regalo acredita, audita y protege reintentos concurrentes", WalletGiftTests.PersistAsync),
+    ("Stripe conserva depósitos al migrar auditoría y procesa regalos concurrentes", TestStripeGiftAuditCompatibilityAsync),
     ("Horario de sorteo usa el mismo instante y la diferencia respecto al servidor", TestSorteoTimeConversionAsync),
     ("Horario de sorteo respeta los cambios estacionales de la zona", TestSorteoTimeSeasonalOffsetsAsync),
     ("Los nombres cortos del catálogo conservan las reglas de cada zona", TestCompactSorteoTimeZonesAsync),
@@ -4195,6 +4198,130 @@ static async Task TestDatabaseInvariantsAsync()
             .SingleAsync(x => x.Id == seeded.PrizeId);
         Equal(1, prize.Entregados);
         True(prize.Entregados <= prize.Cantidad, "Entregados nunca debe superar Cantidad.");
+    }
+    finally
+    {
+        await DeleteDatabaseAsync(options);
+    }
+}
+
+static async Task TestStripeGiftAuditCompatibilityAsync()
+{
+    // Esta prueba migra exclusivamente una base LocalDB nueva, nunca la base del producto.
+    var options = CreateOptions($"eLottoStripeGiftCompatibilityTests_{Guid.NewGuid():N}");
+    try
+    {
+        int userId, walletId, sorteoId, adminId;
+        var oldDeposits = new List<(int Id, string IntentId, WalletTransactionStatus Status, decimal Amount)>();
+        await using (var setup = new eLottoContext(options))
+        {
+            await setup.GetService<IMigrator>().MigrateAsync("20261008214913_Inicio");
+            var user = new Users { User = "stripe-compatibility", Name = "Usuario Stripe", WhatsApp = "+526620000011", IsActive = true };
+            var admin = new Users { User = "gift-compatibility", Name = "Administrador", WhatsApp = "+526620000012", IsActive = true };
+            var wallet = new UserWallet { User = user, Balance = 250m, CreatedAt = ApplicationClock.Now, UpdatedAt = ApplicationClock.Now };
+            var lottery = new Sorteos
+            {
+                Nombre = "Compatibilidad Stripe", Imagen1 = "test.webp", Fecha = ApplicationClock.Now.AddDays(1),
+                PrecioBoleto = 1m, PrecioPorMil = 1m, CantidadBoletos = 100,
+                PorcentajeMinimoVenta = 1, ZonaHoraria = "Hermosillo", RascaditosHabilitados = false
+            };
+            setup.Users.AddRange(user, admin);
+            setup.UserWallets.Add(wallet);
+            setup.Sorteos.Add(lottery);
+            await setup.SaveChangesAsync();
+            userId = user.Id; adminId = admin.Id; walletId = wallet.Id; sorteoId = lottery.Id;
+
+            // Inserta con las columnas anteriores: simula depósitos previos al despliegue.
+            foreach (var item in new[]
+            {
+                ("tarjeta", WalletTransactionStatus.Pending, 100.25m),
+                ("oxxo", WalletTransactionStatus.Pending, 200.50m),
+                ("transferencia", WalletTransactionStatus.Pending, 300.75m),
+                ("completado", WalletTransactionStatus.Completed, 250m),
+                ("fallido", WalletTransactionStatus.Failed, 50m),
+                ("cancelado", WalletTransactionStatus.Cancelled, 60m)
+            })
+            {
+                var intentId = $"pi_compatibility_{item.Item1}";
+                var description = $"Depósito {item.Item1}";
+                var now = ApplicationClock.Now;
+                DateTime? completedAt = item.Item2 == WalletTransactionStatus.Pending ? null : now;
+                await setup.Database.ExecuteSqlInterpolatedAsync($@"
+INSERT INTO [WalletTransactions]
+    ([UserId], [WalletId], [SorteoId], [Type], [Amount], [Status], [StripePaymentIntentId], [Description], [CreatedAt], [CompletedAt])
+VALUES ({userId}, {walletId}, {sorteoId}, {1}, {item.Item3}, {(int)item.Item2}, {intentId}, {description}, {now}, {completedAt})");
+                var id = await setup.Database.SqlQuery<int>(
+                    $"SELECT [Id] AS [Value] FROM [WalletTransactions] WHERE [StripePaymentIntentId] = {intentId}").SingleAsync();
+                oldDeposits.Add((id, intentId, item.Item2, item.Item3));
+            }
+            await setup.Database.MigrateAsync();
+        }
+
+        await using (var migrated = new eLottoContext(options))
+        {
+            Equal(2, (await migrated.Database.GetAppliedMigrationsAsync()).Count());
+            var stored = await migrated.WalletTransactions.AsNoTracking().OrderBy(item => item.Id).ToListAsync();
+            Equal(oldDeposits.Count, stored.Count);
+            foreach (var original in oldDeposits)
+            {
+                var current = stored.Single(item => item.Id == original.Id);
+                Equal(original.Amount, current.Amount);
+                Equal(original.Status, current.Status);
+                Equal(original.IntentId, current.StripePaymentIntentId);
+                Equal(WalletTransactionType.Deposit, current.Type);
+                True(current.AssignedByUserId == null && current.GiftRequestId == null,
+                    "Los depósitos anteriores deben conservar los campos de regalo en NULL.");
+            }
+        }
+
+        foreach (var original in oldDeposits.Where(item => item.Status == WalletTransactionStatus.Pending))
+        {
+            var succeeded = CreateSucceededEvent($"evt_{original.Id}", original.IntentId, original.Id, userId, original.Amount);
+            await ProcessEventAsync(options, succeeded);
+            await ProcessEventAsync(options, succeeded);
+        }
+
+        var newDeposit = await AddPendingDepositAsync(options, userId, walletId, sorteoId, 125m);
+        var newSucceeded = CreateSucceededEvent("evt_new_after_migration", newDeposit.PaymentIntentId, newDeposit.TransactionId, userId, 125m);
+        var giftRequestId = Guid.NewGuid();
+        async Task AssignGiftAsync()
+        {
+            await using var context = new eLottoContext(options);
+            await new WalletGiftService(new WalletGiftRepository(context))
+                .AssignAsync(userId, adminId, 75m, "Compatibilidad Stripe", giftRequestId, default);
+        }
+        // Mismo saldo: un webhook y un regalo simultáneos no deben sobrescribirse.
+        await Task.WhenAll(ProcessEventAsync(options, newSucceeded), AssignGiftAsync());
+        await ProcessEventAsync(options, newSucceeded);
+        await AssignGiftAsync();
+
+        foreach (var terminal in new[] { ("payment_intent.payment_failed", WalletTransactionStatus.Failed), ("payment_intent.canceled", WalletTransactionStatus.Cancelled) })
+        {
+            var pending = await AddPendingDepositAsync(options, userId, walletId, sorteoId, 40m);
+            var terminalEvent = CreateSucceededEvent($"evt_terminal_{pending.TransactionId}", pending.PaymentIntentId, pending.TransactionId, userId, 40m);
+            terminalEvent.Type = terminal.Item1;
+            await ProcessEventAsync(options, terminalEvent);
+            await using var verification = new eLottoContext(options);
+            var saved = await verification.WalletTransactions.SingleAsync(item => item.Id == pending.TransactionId);
+            Equal(terminal.Item2, saved.Status);
+            True(saved.CompletedAt.HasValue && saved.AssignedByUserId == null && saved.GiftRequestId == null,
+                "Los eventos fallidos y cancelados deben guardarse sin datos de regalo.");
+        }
+
+        await using var result = new eLottoContext(options);
+        Equal(1051.50m, await result.UserWallets.Where(item => item.Id == walletId).Select(item => item.Balance).SingleAsync());
+        Equal(9, await result.WalletTransactions.CountAsync(item => item.Type == WalletTransactionType.Deposit));
+        Equal(1, await result.WalletTransactions.CountAsync(item => item.Type == WalletTransactionType.Gift));
+        True(!await result.WalletTransactions.AnyAsync(item => item.Type == WalletTransactionType.Deposit &&
+            (item.AssignedByUserId != null || item.GiftRequestId != null)), "Stripe no debe requerir datos del administrador.");
+        var completed = await result.WalletTransactions.Where(item => item.Id == newDeposit.TransactionId).SingleAsync();
+        Equal(WalletTransactionStatus.Completed, completed.Status);
+        Equal(newSucceeded.Id, completed.StripeEventId);
+        True(completed.CompletedAt.HasValue, "El depósito debe conservar su fecha de confirmación.");
+        var gift = await result.WalletTransactions.SingleAsync(item => item.Type == WalletTransactionType.Gift);
+        Equal(adminId, gift.AssignedByUserId.Value);
+        True(gift.StripePaymentIntentId == null && gift.StripeEventId == null,
+            "El regalo no debe ocupar las referencias únicas de Stripe.");
     }
     finally
     {

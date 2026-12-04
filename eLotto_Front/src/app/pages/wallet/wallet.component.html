@@ -188,7 +188,7 @@
                 <strong
                   class="transaction-description"
                   [class.transaction-description--prize]="transaction.type === 5"
-                  [class.transaction-description--deposit]="transaction.type === 1 || transaction.type === 6"
+                  [class.transaction-description--deposit]="transaction.type === 1 || transaction.type === 6 || transaction.type === 7"
                   [class.transaction-description--purchase]="transaction.type === 2"
                 >{{ transactionLabel(transaction.type, transaction.description) }}</strong>
                 @if (transaction.userMessage) { <span class="stripe-message">{{ transaction.userMessage }}</span> }

@@ -375,6 +375,7 @@ export class WalletComponent implements OnInit, AfterViewInit, OnDestroy {
 }
 
 export function walletTransactionLabel(type: number, description: string): string {
+  if (type === 7) return description || 'Saldo de regalo';
   if (type === 5) return 'Premio de Rascadito';
   if (type === 6) return description || 'Bono por depósito referido';
   return description;

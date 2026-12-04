@@ -881,6 +881,9 @@ namespace eLotto.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<int?>("AssignedByUserId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime?>("CompletedAt")
                         .HasColumnType("datetime2");
 
@@ -890,6 +893,9 @@ namespace eLotto.Migrations
                     b.Property<string>("Description")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid?>("GiftRequestId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<int?>("SorteoId")
                         .HasColumnType("int");
@@ -924,6 +930,12 @@ namespace eLotto.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AssignedByUserId");
+
+                    b.HasIndex("GiftRequestId")
+                        .IsUnique()
+                        .HasFilter("[GiftRequestId] IS NOT NULL");
+
                     b.HasIndex("SorteoId");
 
                     b.HasIndex("StripeEventId")
@@ -938,7 +950,10 @@ namespace eLotto.Migrations
 
                     b.HasIndex("WalletId");
 
-                    b.ToTable("WalletTransactions", (string)null);
+                    b.ToTable("WalletTransactions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_WalletTransactions_GiftAudit", "[Type] <> 7 OR ([AssignedByUserId] IS NOT NULL AND [GiftRequestId] IS NOT NULL AND [Amount] > 0 AND [Status] = 2 AND [CompletedAt] IS NOT NULL)");
+                        });
                 });
 
             modelBuilder.Entity("eLotto.Core.Models.BoletosConfirmados", b =>
@@ -1160,6 +1175,11 @@ namespace eLotto.Migrations
 
             modelBuilder.Entity("eLotto.Core.Models.WalletTransaction", b =>
                 {
+                    b.HasOne("eLotto.Core.Models.Users", "AssignedByUser")
+                        .WithMany()
+                        .HasForeignKey("AssignedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("eLotto.Core.Models.Sorteos", "Sorteo")
                         .WithMany()
                         .HasForeignKey("SorteoId")
@@ -1176,6 +1196,8 @@ namespace eLotto.Migrations
                         .HasForeignKey("WalletId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("AssignedByUser");
 
                     b.Navigation("Sorteo");
 

@@ -37,7 +37,10 @@
                 <td [class.mobile-hidden]="mobileColumn !== 'name'">{{ user.name }}</td>
                 <td [class.mobile-hidden]="mobileColumn !== 'whatsApp'">{{ user.whatsApp }}</td>
                 <td class="column-confirmed">{{ user.isActive ? 'Sí' : 'No' }}</td>
-                <td class="column-action"><button mat-stroked-button color="primary" type="button" (click)="edit(user)">Editar</button></td>
+                <td class="column-action"><div class="user-actions">
+                  <button mat-stroked-button color="primary" type="button" [disabled]="loading" (click)="edit(user)">Editar</button>
+                  <button mat-stroked-button color="primary" type="button" [disabled]="loading" (click)="assignGift(user)">Regalar saldo</button>
+                </div></td>
               </tr>
             } @empty {
               <tr>

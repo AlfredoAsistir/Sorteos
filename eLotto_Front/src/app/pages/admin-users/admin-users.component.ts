@@ -7,6 +7,7 @@ import { NotificationService } from '../../core/notifications/notification.servi
 import { MaterialModule } from '../../material.module';
 import { AdminUser, AdminUsersService } from '../../services/admin-users.service';
 import { AdminUserEditDialogComponent } from './admin-user-edit-dialog.component';
+import { AdminUserGiftDialogComponent } from './admin-user-gift-dialog.component';
 
 @Component({
   selector: 'app-admin-users',
@@ -75,6 +76,17 @@ export class AdminUsersComponent implements OnInit {
     if (this.loading || ![20, 50, 100].includes(pageSize)) return;
     this.pageSize = pageSize;
     this.load(1);
+  }
+
+  assignGift(user: AdminUser): void {
+    this.dialog.open<AdminUserGiftDialogComponent, AdminUser, boolean>(AdminUserGiftDialogComponent, {
+      data: user,
+      width: '480px',
+      maxWidth: 'calc(100vw - 32px)',
+      disableClose: true,
+    }).afterClosed().subscribe(assigned => {
+      if (assigned) this.load(this.page);
+    });
   }
 
   changeMobileColumn(event: Event): void {

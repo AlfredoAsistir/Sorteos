@@ -37,4 +37,9 @@ export class AdminUsersService {
   update(id: number, name: string, whatsApp: string, confirm: boolean): Observable<void> {
     return this.http.put<void>(`${this.url}/${id}`, { name, whatsApp, confirm });
   }
+
+  assignGift(id: number, amount: number, reason: string, requestId: string): Observable<{ transactionId: number; amount: number; assignedAt: string }> {
+    return this.http.post<{ transactionId: number; amount: number; assignedAt: string }>(
+      `${this.url}/${id}/wallet-gifts`, { amount, reason, requestId });
+  }
 }

@@ -9,6 +9,8 @@ namespace eLotto.Core.Models
         public int UserId { get; set; }
         public int WalletId { get; set; }
         public int? SorteoId { get; set; }
+        public int? AssignedByUserId { get; set; }
+        public Guid? GiftRequestId { get; set; }
         public WalletTransactionType Type { get; set; }
         public decimal Amount { get; set; }
         public WalletTransactionStatus Status { get; set; }
@@ -20,6 +22,7 @@ namespace eLotto.Core.Models
         public DateTime CreatedAt { get; set; }
         public DateTime? CompletedAt { get; set; }
         public Users User { get; set; }
+        public Users AssignedByUser { get; set; }
         public UserWallet Wallet { get; set; }
         public Sorteos Sorteo { get; set; }
     }

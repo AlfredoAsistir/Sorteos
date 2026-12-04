@@ -16,6 +16,7 @@ th { background: var(--mat-sys-surface, #fff); }
 .page-size select { color: inherit; background: var(--mat-sys-surface, #fff); border: 1px solid var(--mat-sys-outline, #ccc); border-radius: 6px; padding: 7px 9px; }
 .page-navigation { margin-left: auto; }
 .record-range { white-space: nowrap; }
+.user-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (max-width: 599px) {
   .users-page { max-width: none; margin-inline: -16px; padding: 0; }
   .users-page mat-card-content { padding: 16px 12px; }
@@ -27,7 +28,8 @@ th { background: var(--mat-sys-surface, #fff); }
   th, td { padding: 10px 6px; overflow-wrap: anywhere; }
   .mobile-hidden, .column-confirmed, .desktop-empty { display: none; }
   .mobile-empty { display: table-cell; }
-  .column-action { width: 82px; text-align: right; }
+  .column-action { width: 124px; text-align: right; }
+  .user-actions { justify-content: flex-end; }
   .column-action button { min-width: 0; padding-inline: 8px; }
   .pagination { justify-content: center; }
   .page-navigation { width: 100%; justify-content: center; margin-left: 0; gap: 2px; }

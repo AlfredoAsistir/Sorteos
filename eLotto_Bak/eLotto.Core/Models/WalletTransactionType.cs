@@ -7,7 +7,8 @@ namespace eLotto.Core.Models
         Refund = 3,
         Adjustment = 4,
         ScratchcardPrize = 5,
-        ReferralDepositReward = 6
+        ReferralDepositReward = 6,
+        Gift = 7
     }
 }
 

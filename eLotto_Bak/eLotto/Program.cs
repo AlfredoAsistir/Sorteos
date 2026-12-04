@@ -119,6 +119,8 @@ builder.Services.AddScoped<IAccountServices, AccountServices>();
 builder.Services.AddSingleton<IReferralCodeGenerator, ReferralCodeGenerator>();
 builder.Services.AddScoped<ISorteoTimeService, SorteoTimeService>();
 builder.Services.AddScoped<IWalletPaymentService, WalletPaymentService>();
+builder.Services.AddScoped<IWalletGiftRepository, WalletGiftRepository>();
+builder.Services.AddScoped<IWalletGiftService, WalletGiftService>();
 builder.Services.AddScoped<IScratchcardAssignmentService, ScratchcardAssignmentService>();
 builder.Services.AddScoped<IScratchcardRevealService, ScratchcardRevealService>();
 builder.Services.AddScoped<IUserPrizeHistoryService, UserPrizeHistoryService>();
